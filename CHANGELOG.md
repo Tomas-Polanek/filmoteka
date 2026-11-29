@@ -2,6 +2,10 @@
 
 Formát: `## <verze> (<YYYY-MM-DD>)`, pod ním odrážky `- `. Nejnovější verze nahoře.
 
+## 0.7.0 (2026-11-29)
+- Veřejná úvodní stránka (Landing Page) před přihlášením s interaktivními ukázkami aplikace (Desktop / iPhone), přehledem funkcí a jasnou informací o soukromém provozu bez veřejné registrace (MIT open-source).
+- Přihlášení přes Liquid Glass modal přímo z úvodní stránky (včetně podpory `?login=1`).
+
 ## 0.6.2 (2026-11-25)
 - Propojení s Jellyfinem ukáže při chybě skutečný důvod místo obecné hlášky.
 
