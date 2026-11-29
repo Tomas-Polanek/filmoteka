@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 import { DEFAULT_PLACES, Profile, roleLabel } from "@/lib/account";
 import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models";
 import { APP_VERSION, IS_BETA, RELEASES } from "@/lib/changelog";
-import { AuthView } from "@/components/AuthView";
+import { LandingPage } from "@/components/LandingPage";
 import { TitlesView } from "@/components/TitlesView";
 import { WatchlistView } from "@/components/WatchlistView";
 import { TimelineView } from "@/components/TimelineView";
@@ -124,7 +124,7 @@ export default function HomePage() {
   }
 
   if (!signedIn) {
-    return <AuthView />;
+    return <LandingPage />;
   }
 
   const places = profile?.places ?? DEFAULT_PLACES;
