@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Bookmark, Calendar, Film, Settings, Sparkles, UserCheck } from "lucide-react";
+import { Bookmark, Calendar, Film, MessageSquare, Settings, Sparkles, UserCheck } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 import { DEFAULT_PLACES, Profile, roleLabel } from "@/lib/account";
 import { ACCENTS, AccentOption, formatDayCzech, ThemeOption } from "@/lib/models";
@@ -11,6 +11,8 @@ import { TitlesView } from "@/components/TitlesView";
 import { WatchlistView } from "@/components/WatchlistView";
 import { TimelineView } from "@/components/TimelineView";
 import { SettingsView } from "@/components/SettingsView";
+import { FeedbackModal } from "@/components/FeedbackView";
+import { FeedbackPage } from "@/lib/feedback";
 
 type TabId = "diary" | "watchlist" | "calendar" | "settings";
 
@@ -24,6 +26,7 @@ export default function HomePage() {
   const [theme, setTheme] = useState<ThemeOption>("system");
   const [accent, setAccent] = useState<AccentOption>("blue");
   const [showWhatsNew, setShowWhatsNew] = useState(false);
+  const [feedbackPage, setFeedbackPage] = useState<FeedbackPage | null>(null);
 
   useEffect(() => {
     const storedTheme = localStorage.getItem("theme") as ThemeOption | null;
@@ -176,6 +179,15 @@ export default function HomePage() {
           ))}
         </nav>
 
+        <button
+          type="button"
+          className="sidebar-nav-item sidebar-feedback"
+          onClick={() => setFeedbackPage(tab)}
+        >
+          <MessageSquare size={20} />
+          <span>Zpětná vazba</span>
+        </button>
+
         {profile && (
           <button
             type="button"
@@ -212,6 +224,7 @@ export default function HomePage() {
               onChangeTheme={setTheme}
               accent={accent}
               onChangeAccent={setAccent}
+              onOpenFeedback={() => setFeedbackPage("general")}
             />
           )}
         </main>
@@ -231,6 +244,10 @@ export default function HomePage() {
           </button>
         ))}
       </nav>
+
+      {feedbackPage && (
+        <FeedbackModal initialPage={feedbackPage} onClose={() => setFeedbackPage(null)} />
+      )}
 
       {showWhatsNew && currentRelease && (
         <div className="modal-backdrop" onClick={() => setShowWhatsNew(false)}>

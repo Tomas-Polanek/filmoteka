@@ -9,6 +9,7 @@ import {
   ChevronRight,
   ExternalLink,
   Github,
+  MessageSquare,
   Plus,
   Sparkles,
   Trash2,
@@ -31,6 +32,7 @@ import { AdminAPI, AdminUser } from "@/lib/admin";
 import { APP_VERSION, BUILD_NUMBER, IS_BETA, RELEASES } from "@/lib/changelog";
 import { IntegrationsScreen, JellyfinConnection } from "./IntegrationsScreen";
 import { Select } from "./Select";
+import { FeedbackListScreen } from "./FeedbackView";
 
 type SubScreen =
   | { type: "root" }
@@ -40,7 +42,8 @@ type SubScreen =
   | { type: "userDetail"; user: AdminUser; isLastAdmin: boolean }
   | { type: "userPassword"; user: AdminUser }
   | { type: "changelog" }
-  | { type: "integrations" };
+  | { type: "integrations" }
+  | { type: "feedback" };
 
 export function SettingsView({
   profile,
@@ -51,6 +54,7 @@ export function SettingsView({
   onChangeTheme,
   accent,
   onChangeAccent,
+  onOpenFeedback,
 }: {
   profile: Profile | null;
   profileError: string | null;
@@ -60,6 +64,7 @@ export function SettingsView({
   onChangeTheme: (t: ThemeOption) => void;
   accent: AccentOption;
   onChangeAccent: (a: AccentOption) => void;
+  onOpenFeedback: () => void;
 }) {
   const [sub, setSub] = useState<SubScreen>({ type: "root" });
   const [confirmSignOut, setConfirmSignOut] = useState(false);
@@ -142,6 +147,15 @@ export function SettingsView({
 
   if (sub.type === "integrations") {
     return <IntegrationsScreen onBack={() => setSub({ type: "root" })} />;
+  }
+
+  if (sub.type === "feedback") {
+    return (
+      <FeedbackListScreen
+        isAdmin={profile?.role === "admin"}
+        onBack={() => setSub({ type: "root" })}
+      />
+    );
   }
 
   return (
@@ -268,6 +282,31 @@ export function SettingsView({
           </div>
         </div>
       )}
+
+      <div className="ios-section">
+        <div className="ios-section-header">Zpětná vazba</div>
+        <div className="ios-card">
+          <button
+            type="button"
+            className="ios-row ios-button-row space-between"
+            onClick={onOpenFeedback}
+          >
+            <span className="row-with-icon">
+              <MessageSquare size={18} />
+              <span>Napsat zpětnou vazbu</span>
+            </span>
+            <ChevronRight size={18} className="chevron-icon" />
+          </button>
+          <button
+            type="button"
+            className="ios-row ios-button-row space-between"
+            onClick={() => setSub({ type: "feedback" })}
+          >
+            <span>{profile?.role === "admin" ? "Zpětná vazba testerů" : "Moje odeslaná zpětná vazba"}</span>
+            <ChevronRight size={18} className="chevron-icon" />
+          </button>
+        </div>
+      </div>
 
       <div className="ios-section">
         <div className="ios-section-header">O aplikaci</div>

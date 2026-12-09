@@ -345,6 +345,10 @@ textarea {
   color: var(--accent);
 }
 
+.sidebar-feedback {
+  margin-bottom: 10px;
+}
+
 .sidebar-user-card {
   display: flex;
   align-items: center;
@@ -2839,4 +2843,35 @@ body:has(.modal-backdrop) .tab-bar {
   .landing-cta-secondary {
     width: 100% !important;
   }
+}
+
+/* Feedback form */
+.feedback-stars {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.feedback-star {
+  border: none;
+  background: transparent;
+  padding: 4px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  opacity: 0.55;
+}
+
+.feedback-star.on {
+  color: #ffb800;
+  opacity: 1;
+}
+
+.feedback-star.on svg {
+  fill: currentColor;
+}
+
+.feedback-text {
+  display: block;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.4;
 }
