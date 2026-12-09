@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { LightRaysBackground } from "@/components/LightRaysBackground";
 import "./globals.css";
 
 export const metadata: Metadata = {
@@ -35,7 +36,10 @@ export default function RootLayout({
 }) {
   return (
     <html lang="cs" suppressHydrationWarning>
-      <body>{children}</body>
+      <body>
+        <LightRaysBackground />
+        {children}
+      </body>
     </html>
   );
 }
