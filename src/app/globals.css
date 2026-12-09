@@ -168,7 +168,7 @@ textarea {
   color: inherit;
 }
 
-/* Cinema Spotlight Light Rays WebGL Background + subtle fallback glow */
+/* Cinema Projector Light Rays WebGL Background (React Bits <LightRays />) */
 .light-rays-bg {
   position: fixed;
   inset: 0;
@@ -176,11 +176,6 @@ textarea {
   height: 100%;
   z-index: 0;
   pointer-events: none;
-  background: radial-gradient(
-    ellipse 62% 55% at 50% 0%,
-    color-mix(in srgb, var(--accent) 20%, rgba(255, 224, 178, 0.14)) 0%,
-    transparent 70%
-  );
 }
 
 .cinema-ambient-bg {
