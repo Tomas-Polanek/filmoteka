@@ -4,11 +4,20 @@ export interface Release {
   items: string[];
 }
 
-export const APP_VERSION = "0.7.0";
-export const BUILD_NUMBER = "20";
+export const APP_VERSION = "0.8.0";
+export const BUILD_NUMBER = "21";
 export const IS_BETA = APP_VERSION.startsWith("0.");
 
 export const RELEASES: Release[] = [
+  {
+    version: "0.8.0",
+    date: "2026-12-09",
+    items: [
+      "Zpětná vazba pro testery: Nastavení → Zpětná vazba (na počítači i v postranním panelu). Napiš, co bys udělal(a) jinak nebo co upravit, volitelně s hodnocením a částí aplikace.",
+      "Správce vidí zpětnou vazbu všech testerů v Nastavení → Zpětná vazba testerů.",
+      "Dokumentace API na adrese /api-docs (OpenAPI/Swagger).",
+    ],
+  },
   {
     version: "0.7.0",
     date: "2026-11-29",

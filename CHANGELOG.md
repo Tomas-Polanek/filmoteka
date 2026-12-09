@@ -2,6 +2,12 @@
 
 Formát: `## <verze> (<YYYY-MM-DD>)`, pod ním odrážky `- `. Nejnovější verze nahoře.
 
+## 0.8.0 (2026-12-09)
+- Zpětná vazba pro testery: Nastavení → Zpětná vazba (na počítači i v postranním panelu). Co bys udělal(a) jinak, co upravit, volitelně hodnocení 1–5 a část aplikace.
+- Správce vidí zpětnou vazbu všech testerů v Nastavení → Zpětná vazba testerů.
+- Dokumentace API: `docs/openapi.yaml`, v aplikaci na `/api-docs` (Swagger UI). Architektonická rozhodnutí v `docs/adr/`.
+- Databáze: migrace `0008_feedback.sql`.
+
 ## 0.7.0 (2026-11-29)
 - Veřejná úvodní stránka (Landing Page) před přihlášením s interaktivními ukázkami aplikace (Desktop / iPhone), přehledem funkcí a jasnou informací o soukromém provozu bez veřejné registrace (MIT open-source).
 - Přihlášení přes Liquid Glass modal přímo z úvodní stránky (včetně podpory `?login=1`).

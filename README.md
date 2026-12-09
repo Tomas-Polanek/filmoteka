@@ -35,6 +35,7 @@ Zaznamenej, co jsi viděl, kdy, kde a jak se ti to líbilo. Vždycky uvidíš, k
 - **Soukromé:** každý uživatel vidí jen svá data (Supabase RLS), ani správce nevidí cizí deník.
 - **Na iPhonu jako aplikace:** PWA na celou obrazovku, bez App Storu a bez vypršení.
 - **Vzhled:** světlý / tmavý motiv a volitelná barva akcentu.
+- **Zpětná vazba od testerů** přímo v aplikaci; správce ji vidí v Nastavení.
 
 <table>
   <tr>
@@ -67,6 +68,8 @@ Struktura:
 - `public/` PWA manifest a ikony
 - `supabase/` migrace databáze, testy izolace dat (`npm run test:db`) a Edge Functions
 - `integrations/` synchronizace z Jellyfinu (skript pro počítač s Jellyfinem a návod)
+- `docs/openapi.yaml` popis API (OpenAPI 3), v aplikaci na [`/api-docs`](https://filmoteka-denik.vercel.app/api-docs)
+- `docs/adr/` záznamy architektonických rozhodnutí (ADR), včetně [vyhodnocení tenkého klienta](docs/adr/0005-tenky-klient-v-nextjs.md)
 - `docs/screenshots/` obrázky do tohoto README (demo účet s ukázkovými daty)
 
 Účty nemají e-mail: přihlašuje se uživatelským jménem a heslem (např. `bohumil`). Interní e-mail `<jméno>@users.filmoteka.app` se nikde neukazuje. **Veřejná registrace není**, účty zakládá správce v **Nastavení → Uživatelé**.
@@ -75,7 +78,7 @@ Struktura:
 
 ## 1. Databáze (Supabase)
 
-1. Supabase Dashboard → SQL Editor → postupně vlož obsah každého souboru `supabase/migrations/*.sql` (`0001_init.sql` až `0007_integrations_admin.sql`) → Run.
+1. Supabase Dashboard → SQL Editor → postupně vlož obsah každého souboru `supabase/migrations/*.sql` (`0001_init.sql` až `0008_feedback.sql`) → Run.
 2. Authentication → Sign In / Providers → Email: provider nech zapnutý a **„Confirm email“ vypni**.
 3. Vytvoř první účet (Authentication → Users → Add user, e-mail `<jméno>@users.filmoteka.app`) a udělej z něj správce (viz [Správa účtů](#6-správa-účtů-a-zapomenuté-heslo)).
 4. **Vypni „Allow new users to sign up“** (Authentication → Sign In / Providers). Jinak by si účet mohl založit kdokoli přímo přes API. Zakládání účtů v aplikaci funguje dál, funkce `admin` používá service role.
