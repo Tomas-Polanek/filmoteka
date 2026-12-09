@@ -51,19 +51,19 @@ export function LightRaysBackground() {
     <div className="light-rays-bg" aria-hidden="true">
       <LightRays
         raysOrigin="top-center"
-        raysColor={theme.dark ? "#f5ca82" : theme.accent}
+        raysColor={theme.dark ? "#ff7b1a" : theme.accent}
         raysSpeed={0.65}
         lightSpread={0.55}
         rayLength={2.9}
         rayDensity={1.15}
         tilt={-4}
         raySharpness={0.32}
-        glow={theme.dark ? 0.72 : 0.5}
+        glow={theme.dark ? 0.78 : 0.5}
         haze={theme.dark ? 0.4 : 0.28}
-        atmosphere={0.95}
-        intensity={theme.dark ? 0.92 : 0.75}
+        atmosphere={theme.dark ? 0.35 : 0.75}
+        intensity={theme.dark ? 0.96 : 0.75}
         fadeDistance={1.15}
-        saturation={1.08}
+        saturation={1.2}
         followMouse
         mouseInfluence={0.12}
         cursorShadow
@@ -71,7 +71,7 @@ export function LightRaysBackground() {
         noiseAmount={theme.dark ? 0.045 : 0.015}
         intro
         lightMode={!theme.dark}
-        opacity={theme.dark ? 0.72 : 0.42}
+        opacity={theme.dark ? 0.78 : 0.42}
       />
     </div>
   );
