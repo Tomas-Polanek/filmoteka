@@ -1,0 +1,382 @@
+openapi: 3.0.3
+info:
+  title: Filmotéka API
+  version: 0.8.0
+  description: |
+    HTTP rozhraní Filmotéky. Zobrazení: [`/api-docs`](/api-docs).
+
+    **Vrstvy**
+    - **Next.js API routy** (`/api/*`) běží na Vercelu (nebo na Raspberry Pi) a jsou tenká proxy k Supabase.
+      Volá je jen aplikace.
+    - **Supabase** (`https://<project-ref>.supabase.co`): aplikace čte a zapisuje deník přímo přes PostgREST
+      (`/rest/v1/viewings`, `watchlist`, `titles`, `profiles`, `integrations`, `feedback`) s tokenem
+      přihlášeného uživatele; přístup hlídá Row Level Security. Tady jsou popsané jen části, které volá
+      něco jiného než aplikace (synchronizace z Jellyfinu) nebo které jsou nové (zpětná vazba).
+
+    **Přihlášení:** `Authorization: Bearer <access token ze Supabase Auth>`. Token dostane aplikace po
+    přihlášení jménem a heslem (`supabase.auth.signInWithPassword`, e-mail `<jméno>@users.filmoteka.app`).
+
+    Architektonická rozhodnutí: [`docs/adr/`](https://github.com/Tomas-Polanek/filmoteka/tree/main/docs/adr).
+  license:
+    name: MIT
+    url: https://github.com/Tomas-Polanek/filmoteka/blob/main/LICENSE
+servers:
+  - url: /
+    description: Tato instance aplikace
+  - url: https://filmoteka-denik.vercel.app
+    description: Produkce (Vercel)
+tags:
+  - name: TMDB
+    description: Proxy k TMDB přes Supabase Edge Function `tmdb` (TMDB klíč není v aplikaci).
+  - name: Správa účtů
+    description: Proxy k Supabase Edge Function `admin`. Jen pro správce (`profiles.role = 'admin'`).
+  - name: Provoz
+    description: Udržování Supabase Free projektu vzhůru.
+  - name: Supabase
+    description: Volání přímo na Supabase (jiný server než aplikace).
+
+paths:
+  /api/tmdb/3/search/multi:
+    get:
+      tags: [TMDB]
+      summary: Hledání filmů, seriálů a osob
+      operationId: tmdbSearchMulti
+      security: [{ supabaseUser: [] }]
+      parameters:
+        - { name: query, in: query, required: true, schema: { type: string }, example: Interstellar }
+        - $ref: "#/components/parameters/Language"
+        - { name: include_adult, in: query, schema: { type: boolean, default: false } }
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+      responses:
+        "200": { $ref: "#/components/responses/TmdbOk" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+  /api/tmdb/3/{mediaType}/{id}:
+    get:
+      tags: [TMDB]
+      summary: Detail filmu nebo seriálu
+      operationId: tmdbDetail
+      security: [{ supabaseUser: [] }]
+      parameters:
+        - { name: mediaType, in: path, required: true, schema: { type: string, enum: [movie, tv] } }
+        - { name: id, in: path, required: true, schema: { type: integer }, example: 157336 }
+        - $ref: "#/components/parameters/Language"
+        - name: append_to_response
+          in: query
+          schema: { type: string }
+          example: credits,videos,release_dates
+        - { name: include_video_language, in: query, schema: { type: string }, example: "cs,en" }
+      responses:
+        "200": { $ref: "#/components/responses/TmdbOk" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "404": { $ref: "#/components/responses/NotAllowed" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+  /api/tmdb/3/tv/{id}/season/{season}:
+    get:
+      tags: [TMDB]
+      summary: Sezóna seriálu
+      operationId: tmdbSeason
+      security: [{ supabaseUser: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - { name: season, in: path, required: true, schema: { type: integer, minimum: 0 } }
+        - $ref: "#/components/parameters/Language"
+      responses:
+        "200": { $ref: "#/components/responses/TmdbOk" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+  /api/tmdb/3/person/{id}/combined_credits:
+    get:
+      tags: [TMDB]
+      summary: Filmografie herce nebo režiséra
+      operationId: tmdbPersonCredits
+      security: [{ supabaseUser: [] }]
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: integer } }
+        - $ref: "#/components/parameters/Language"
+      responses:
+        "200": { $ref: "#/components/responses/TmdbOk" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+
+  /api/admin:
+    post:
+      tags: [Správa účtů]
+      summary: Akce správce nad účty
+      description: |
+        Jeden endpoint, akce podle pole `action`. Správce spravuje jen účty, cizí deník tudy nepřečte.
+        Edge Function ověří token a roli volajícího a práci udělá se service role klíčem.
+      operationId: adminAction
+      security: [{ supabaseUser: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              oneOf:
+                - $ref: "#/components/schemas/AdminList"
+                - $ref: "#/components/schemas/AdminCreate"
+                - $ref: "#/components/schemas/AdminSetPassword"
+                - $ref: "#/components/schemas/AdminSetRole"
+                - $ref: "#/components/schemas/AdminDelete"
+              discriminator:
+                propertyName: action
+                mapping:
+                  list: "#/components/schemas/AdminList"
+                  create: "#/components/schemas/AdminCreate"
+                  set_password: "#/components/schemas/AdminSetPassword"
+                  set_role: "#/components/schemas/AdminSetRole"
+                  delete: "#/components/schemas/AdminDelete"
+            examples:
+              list: { value: { action: list } }
+              create: { value: { action: create, username: bohumil, password: tajne-heslo, role: user } }
+      responses:
+        "200":
+          description: "`list` vrací `{users}`, `create` vrací `{user}`, ostatní akce `{}`."
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  users: { type: array, items: { $ref: "#/components/schemas/UserInfo" } }
+                  user: { $ref: "#/components/schemas/UserInfo" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Unauthorized" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/BadGateway" }
+
+  /api/keepalive:
+    get:
+      tags: [Provoz]
+      summary: Probuzení Supabase databáze
+      description: Volá Vercel Cron každé 4 dny (`vercel.json`), aby se Supabase Free projekt neuspal. Bez přihlášení.
+      operationId: keepalive
+      security: []
+      responses:
+        "200":
+          description: Výsledek dotazu na databázi
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [ok, timestamp]
+                properties:
+                  ok: { type: boolean }
+                  status: { type: integer, example: 200 }
+                  timestamp: { type: string, format: date-time }
+        "500":
+          description: Databáze nedostupná
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  ok: { type: boolean, example: false }
+                  error: { type: string }
+
+  /rest/v1/rpc/integration_add_viewings:
+    servers:
+      - url: https://{projectRef}.supabase.co
+        variables:
+          projectRef: { default: ftunhntfrpyoxxuieisz }
+    post:
+      tags: [Supabase]
+      summary: Zápis zhlédnutí z Jellyfinu
+      description: |
+        Volá skript `integrations/jellyfin_sync.py`. Místo přihlášení posílá token propojení
+        (v databázi je jen jeho SHA-256). Už synchronizovaná zhlédnutí (stejné `ref`) se přeskočí.
+      operationId: integrationAddViewings
+      security: [{ supabaseApiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_token, p_items]
+              properties:
+                p_token: { type: string, description: Token propojení z Nastavení → Propojení }
+                p_items:
+                  type: array
+                  maxItems: 500
+                  items: { $ref: "#/components/schemas/SyncItem" }
+      responses:
+        "200":
+          description: Počet nově přidaných zhlédnutí
+          content:
+            application/json:
+              schema: { type: integer, example: 2 }
+        "400": { description: "Neplatná položka (`invalid item`)" }
+        "403": { description: "Neznámý token (`invalid token`)" }
+
+  /rest/v1/feedback:
+    servers:
+      - url: https://{projectRef}.supabase.co
+        variables:
+          projectRef: { default: ftunhntfrpyoxxuieisz }
+    post:
+      tags: [Supabase]
+      summary: Odeslání zpětné vazby od testera
+      description: |
+        Formulář v aplikaci (Nastavení → Zpětná vazba, na počítači i v postranním panelu).
+        `user_id` doplní databáze z tokenu. Vyplněné musí být aspoň jedno z `do_differently` a `change_request`.
+      operationId: sendFeedback
+      security: [{ supabaseUser: [], supabaseApiKey: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/FeedbackInput" }
+      responses:
+        "201": { description: Uloženo }
+        "400": { description: "Porušené omezení (prázdná zpětná vazba, hodnocení mimo 1–5)" }
+        "401": { description: Nepřihlášený uživatel }
+    get:
+      tags: [Supabase]
+      summary: Seznam zpětné vazby
+      description: Uživatel vidí svoji, správce všechnu (RLS).
+      operationId: listFeedback
+      security: [{ supabaseUser: [], supabaseApiKey: [] }]
+      parameters:
+        - { name: select, in: query, schema: { type: string }, example: "*" }
+        - { name: order, in: query, schema: { type: string }, example: created_at.desc }
+      responses:
+        "200":
+          description: Záznamy
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Feedback" }
+        "401": { description: Nepřihlášený uživatel }
+
+components:
+  securitySchemes:
+    supabaseUser:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+      description: Access token přihlášeného uživatele ze Supabase Auth.
+    supabaseApiKey:
+      type: apiKey
+      in: header
+      name: apikey
+      description: Veřejný (publishable) klíč Supabase projektu, jen pro volání přímo na Supabase.
+  parameters:
+    Language:
+      name: language
+      in: query
+      schema: { type: string, default: cs-CZ }
+  responses:
+    TmdbOk:
+      description: |
+        Odpověď TMDB beze změny (viz [TMDB API](https://developer.themoviedb.org/reference)).
+        Hlavička `Cache-Control: private, max-age=3600`; server si odpověď drží 30 minut.
+      content:
+        application/json:
+          schema: { type: object, additionalProperties: true }
+    Unauthorized:
+      description: Chybí nebo je neplatný token
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    NotAllowed:
+      description: Cesta není na seznamu povolených
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    BadGateway:
+      description: Supabase Edge Function nedostupná
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    Error:
+      description: Chyba s hláškou pro uživatele
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string, example: Nejsi přihlášen. }
+    Role:
+      type: string
+      enum: [admin, user]
+    UserInfo:
+      type: object
+      required: [user_id, username, role, created_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: string, pattern: "^[a-z0-9][a-z0-9._-]{2,31}$", example: bohumil }
+        role: { $ref: "#/components/schemas/Role" }
+        created_at: { type: string, format: date-time }
+    AdminList:
+      type: object
+      required: [action]
+      properties:
+        action: { type: string, enum: [list] }
+    AdminCreate:
+      type: object
+      required: [action, username, password]
+      properties:
+        action: { type: string, enum: [create] }
+        username: { type: string, pattern: "^[a-z0-9][a-z0-9._-]{2,31}$" }
+        password: { type: string, minLength: 6 }
+        role: { $ref: "#/components/schemas/Role" }
+    AdminSetPassword:
+      type: object
+      required: [action, user_id, password]
+      properties:
+        action: { type: string, enum: [set_password] }
+        user_id: { type: string, format: uuid }
+        password: { type: string, minLength: 6 }
+    AdminSetRole:
+      type: object
+      required: [action, user_id, role]
+      description: Posledního správce nejde odebrat.
+      properties:
+        action: { type: string, enum: [set_role] }
+        user_id: { type: string, format: uuid }
+        role: { $ref: "#/components/schemas/Role" }
+    AdminDelete:
+      type: object
+      required: [action, user_id]
+      description: Sám sebe smazat nejde.
+      properties:
+        action: { type: string, enum: [delete] }
+        user_id: { type: string, format: uuid }
+    SyncItem:
+      type: object
+      required: [ref, media_type, tmdb_id, title, watched_on]
+      properties:
+        ref: { type: string, maxLength: 200, example: "movie:157336:2026-11-20" }
+        media_type: { type: string, enum: [movie, tv] }
+        tmdb_id: { type: integer, example: 157336 }
+        title: { type: string, example: Interstellar }
+        release_year: { type: integer, nullable: true, example: 2014 }
+        watched_on: { type: string, format: date }
+        season: { type: integer, nullable: true, minimum: 0 }
+    FeedbackInput:
+      type: object
+      properties:
+        do_differently: { type: string, nullable: true, maxLength: 4000, description: Co by tester udělal jinak }
+        change_request: { type: string, nullable: true, maxLength: 4000, description: Co upravit nebo opravit }
+        rating: { type: integer, nullable: true, minimum: 1, maximum: 5 }
+        page:
+          type: string
+          nullable: true
+          enum: [general, diary, detail, add, watchlist, calendar, settings, integrations]
+        app_version: { type: string, nullable: true, example: 0.8.0 }
+        user_agent: { type: string, nullable: true, maxLength: 400 }
+    Feedback:
+      allOf:
+        - $ref: "#/components/schemas/FeedbackInput"
+        - type: object
+          properties:
+            id: { type: integer }
+            user_id: { type: string, format: uuid }
+            created_at: { type: string, format: date-time }
