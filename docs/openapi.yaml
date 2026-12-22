@@ -145,28 +145,29 @@ paths:
         "403": { $ref: "#/components/responses/Error" }
         "404": { $ref: "#/components/responses/Error" }
         "409": { $ref: "#/components/responses/Error" }
+        "413": { $ref: "#/components/responses/Error" }
         "502": { $ref: "#/components/responses/BadGateway" }
 
   /api/keepalive:
     get:
       tags: [Provoz]
       summary: Probuzení Supabase databáze
-      description: Volá Vercel Cron každé 4 dny (`vercel.json`), aby se Supabase Free projekt neuspal. Bez přihlášení.
+      description: Volá Vercel Cron každé 4 dny (`vercel.json`), aby se Supabase Free projekt neuspal. Když je na serveru nastavený `CRON_SECRET`, vyžaduje `Authorization: Bearer <CRON_SECRET>`.
       operationId: keepalive
       security: []
       responses:
         "200":
-          description: Výsledek dotazu na databázi
+          description: Databáze odpověděla
           content:
             application/json:
               schema:
                 type: object
                 required: [ok, timestamp]
                 properties:
-                  ok: { type: boolean }
-                  status: { type: integer, example: 200 }
+                  ok: { type: boolean, example: true }
                   timestamp: { type: string, format: date-time }
-        "500":
+        "401": { description: Chybí nebo nesedí `CRON_SECRET` }
+        "502":
           description: Databáze nedostupná
           content:
             application/json:
@@ -325,7 +326,7 @@ components:
       properties:
         action: { type: string, enum: [create] }
         username: { type: string, pattern: "^[a-z0-9][a-z0-9._-]{2,31}$" }
-        password: { type: string, minLength: 6 }
+        password: { type: string, minLength: 10 }
         role: { $ref: "#/components/schemas/Role" }
     AdminSetPassword:
       type: object
@@ -333,7 +334,7 @@ components:
       properties:
         action: { type: string, enum: [set_password] }
         user_id: { type: string, format: uuid }
-        password: { type: string, minLength: 6 }
+        password: { type: string, minLength: 10 }
     AdminSetRole:
       type: object
       required: [action, user_id, role]

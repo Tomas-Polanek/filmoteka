@@ -109,9 +109,10 @@ Pak otevři `http://localhost:3000`.
 2. **Environment Variables:**
    - `NEXT_PUBLIC_SUPABASE_URL` = `https://<project-ref>.supabase.co`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` = `sb_publishable_...`
+   - `CRON_SECRET` *(volitelný náhodný řetězec, chrání `/api/keepalive`)*
 3. **Deploy.** Každý push do `main` se nasadí automaticky.
 4. Doména: Project → Settings → Domains → **Add Domain** (zdarma ve tvaru `<jméno>.vercel.app`).
-5. `vercel.json` nastaví Cron (`/api/keepalive` každé 4 dny), aby se Supabase Free projekt po 7 dnech neuspal.
+5. `vercel.json` nastaví Cron (`/api/keepalive` každé 4 dny), aby se Supabase Free projekt po 7 dnech neuspal. Potřebuje funkci `health()` z migrace [`0005_health.sql`](https://github.com/Tomas-Polanek/knihoteka/blob/main/supabase/migrations/0005_health.sql) Knihotéky.
 
 ---
 
