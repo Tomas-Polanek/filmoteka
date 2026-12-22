@@ -144,7 +144,7 @@ export function WatchlistView({ places }: { places: string[] }) {
         <div>
           <h1 className="large-title">Chci vidět</h1>
           {items.length > 0 && (
-            <div className="header-subtitle">{items.length} titulů na seznamu</div>
+            <div className="header-subtitle">{items.length} {items.length === 1 ? "titul" : items.length < 5 ? "tituly" : "titulů"} na seznamu</div>
           )}
         </div>
         <div className="toolbar-actions">
@@ -212,11 +212,21 @@ export function WatchlistView({ places }: { places: string[] }) {
 
       {loaded && shown.length === 0 ? (
         <div className="empty-state">
-          <Bookmark size={48} className="secondary-text" />
-          <h3>Nic na seznamu</h3>
-          {items.length === 0 && (
-            <p className="secondary-text">Přidej, co chceš vidět, tlačítkem +.</p>
-          )}
+          <div className="empty-state-icon" aria-hidden="true">
+            <Bookmark size={32} strokeWidth={1.75} />
+          </div>
+          <h3>
+            {items.length === 0
+              ? "Co si pustíš příště?"
+              : filter === "movie"
+                ? "Žádné filmy na seznamu"
+                : "Žádné seriály na seznamu"}
+          </h3>
+          <p className="secondary-text empty-state-text">
+            {items.length === 0
+              ? "Ulož si filmy a seriály, které chceš vidět. Přidáš je tlačítkem + nahoře."
+              : `Přidej ${filter === "movie" ? "film" : "seriál"} tlačítkem + nahoře, nebo si zobraz vše.`}
+          </p>
         </div>
       ) : viewMode === "grid" ? (
         <div className="poster-grid">

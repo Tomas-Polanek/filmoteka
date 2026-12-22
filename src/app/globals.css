@@ -1370,6 +1370,23 @@ a.ios-button-row {
   margin: 0;
 }
 
+.empty-state-icon {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  margin-bottom: 8px;
+  border-radius: 20px;
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+}
+
+.empty-state-text {
+  max-width: 34ch;
+  line-height: 1.5;
+  text-wrap: balance;
+}
+
 /* Detail Screen (Liquid Glass Hero + 2 Columns on PC) */
 .detail-hero-card {
   position: relative;
