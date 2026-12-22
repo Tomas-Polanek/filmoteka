@@ -172,3 +172,9 @@ export const ACCENTS: { id: AccentOption; label: string; hex: string }[] = [
   { id: "green", label: "Zelená", hex: "#34c759" },
   { id: "teal", label: "Tyrkysová", hex: "#30b0c7" },
 ];
+
+/** České skloňování podle počtu: 1 film, 2 filmy, 5 filmů. */
+export function pluralCzech(count: number, one: string, few: string, many: string): string {
+  const word = count === 1 ? one : count >= 2 && count <= 4 ? few : many;
+  return `${count} ${word}`;
+}

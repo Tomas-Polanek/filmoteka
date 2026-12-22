@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { Bookmark, Check, Film, LayoutGrid, List, Plus, Trash2 } from "lucide-react";
 import { getMyUserId, supabase } from "@/lib/supabase";
-import { kindLabel, TMDBItem, WatchlistItem } from "@/lib/models";
+import { kindLabel, pluralCzech, TMDBItem, WatchlistItem } from "@/lib/models";
 import { posterURL } from "@/lib/tmdb";
 import { Poster } from "./Poster";
 import { TMDBSearchList } from "./TMDBSearchList";
@@ -144,7 +144,7 @@ export function WatchlistView({ places }: { places: string[] }) {
         <div>
           <h1 className="large-title">Chci vidět</h1>
           {items.length > 0 && (
-            <div className="header-subtitle">{items.length} {items.length === 1 ? "titul" : items.length < 5 ? "tituly" : "titulů"} na seznamu</div>
+            <div className="header-subtitle">{pluralCzech(items.length, "titul", "tituly", "titulů")} na seznamu</div>
           )}
         </div>
         <div className="toolbar-actions">

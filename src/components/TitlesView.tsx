@@ -12,7 +12,7 @@ import {
   X,
 } from "lucide-react";
 import { getMyUserId, supabase } from "@/lib/supabase";
-import { formatDayCzech, TitleSummary } from "@/lib/models";
+import { formatDayCzech, pluralCzech, TitleSummary } from "@/lib/models";
 import {
   fetchTMDBDetail,
   getCachedTMDBDetail,
@@ -233,7 +233,8 @@ export function TitlesView({ places }: { places: string[] }) {
           <h1 className="large-title">Deník</h1>
           {titles.length > 0 && (
             <div className="header-subtitle">
-              {stats.movies} filmů · {stats.series} seriálů · {stats.totalViews} zhlédnutí
+              {pluralCzech(stats.movies, "film", "filmy", "filmů")} ·{" "}
+              {pluralCzech(stats.series, "seriál", "seriály", "seriálů")} · {stats.totalViews} zhlédnutí
             </div>
           )}
         </div>
