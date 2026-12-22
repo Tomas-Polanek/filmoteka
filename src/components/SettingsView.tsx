@@ -999,7 +999,7 @@ function UserDetailScreen({
         <div className="modal-backdrop" onClick={() => setConfirmDelete(false)}>
           <div className="ios-alert" onClick={(e) => e.stopPropagation()}>
             <h3>Smazat účet {user.username}?</h3>
-            <p>Smažou se i všechna jeho zhlédnutí a seznam Chci vidět.</p>
+            <p>Účet zmizí z Knihotéky i Filmotéky. Smažou se všechny jeho knihy, čtení, seznam Chci číst, zhlédnutí filmů a seriálů, seznam Chci vidět i nahrané obálky.</p>
             <div className="ios-alert-actions">
               <button
                 type="button"

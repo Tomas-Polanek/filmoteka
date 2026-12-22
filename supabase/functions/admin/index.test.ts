@@ -1,5 +1,5 @@
-import { assertEquals, assertMatch } from "jsr:@std/assert@1";
-import { type Deps, handler, HttpError, type UserInfo } from "./index.ts";
+import { assertEquals, assertMatch, assertRejects } from "jsr:@std/assert@1";
+import { type Bucket, type Deps, handler, HttpError, removeFolder, type UserInfo } from "./index.ts";
 
 const base = "http://localhost/functions/v1/admin";
 const TOM = "00000000-0000-4000-8000-000000000001"; // admin
@@ -38,8 +38,13 @@ function fake() {
       passwords.set(id, password);
       return Promise.resolve();
     },
+    removeCovers: (id) => {
+      calls.push(`covers ${id}`);
+      return Promise.resolve();
+    },
     deleteUser: (id) => {
       existing(id);
+      calls.push(`delete ${id}`);
       users.delete(id);
       return Promise.resolve();
     },
@@ -85,8 +90,8 @@ Deno.test("non-admins get 403 for every action and change nothing", async () => 
   const { deps, users, passwords, calls } = fake();
   for (const body of [
     { action: "list" },
-    { action: "create", username: "mallory", password: "secret1" },
-    { action: "set_password", user_id: TOM, password: "secret1" },
+    { action: "create", username: "mallory", password: "secret-001" },
+    { action: "set_password", user_id: TOM, password: "secret-001" },
     { action: "delete", user_id: TOM },
     { action: "set_role", user_id: EVA, role: "admin" },
   ]) {
@@ -117,13 +122,13 @@ Deno.test("list returns accounts sorted by username", async () => {
 
 Deno.test("create: user by default, admin on request, username normalized", async () => {
   const { deps, users, passwords } = fake();
-  let res = await post(deps, { action: "create", username: " Petr ", password: "secret1" });
+  let res = await post(deps, { action: "create", username: " Petr ", password: "secret-001" });
   assertEquals(res.status, 200);
   const { user } = await res.json();
   assertEquals([user.username, user.role], ["petr", "user"]);
-  assertEquals(passwords.get(user.user_id), "secret1");
+  assertEquals(passwords.get(user.user_id), "secret-001");
 
-  res = await post(deps, { action: "create", username: "jana", password: "secret2", role: "admin" });
+  res = await post(deps, { action: "create", username: "jana", password: "secret-002", role: "admin" });
   assertEquals(res.status, 200);
   const jana = (await res.json()).user;
   assertEquals(jana.role, "admin");
@@ -132,24 +137,24 @@ Deno.test("create: user by default, admin on request, username normalized", asyn
 
 Deno.test("create: duplicate 409, bad username, short password and bad role 400", async () => {
   const { deps, calls } = fake();
-  await expectError(await post(deps, { action: "create", username: "Eva", password: "secret1" }), 409, /obsazené/);
+  await expectError(await post(deps, { action: "create", username: "Eva", password: "secret-001" }), 409, /obsazené/);
   for (const username of ["ab", "-eva", "eva novák", "a".repeat(33), "", 42]) {
-    await expectError(await post(deps, { action: "create", username, password: "secret1" }), 400, /Uživatelské jméno/);
+    await expectError(await post(deps, { action: "create", username, password: "secret-001" }), 400, /Uživatelské jméno/);
   }
-  await expectError(await post(deps, { action: "create", username: "petr", password: "12345" }), 400, /aspoň 6 znaků/);
-  await expectError(await post(deps, { action: "create", username: "petr" }), 400, /aspoň 6 znaků/);
-  await expectError(await post(deps, { action: "create", username: "petr", password: "secret1", role: "owner" }), 400);
+  await expectError(await post(deps, { action: "create", username: "petr", password: "123456789" }), 400, /aspoň 10 znaků/);
+  await expectError(await post(deps, { action: "create", username: "petr" }), 400, /aspoň 10 znaků/);
+  await expectError(await post(deps, { action: "create", username: "petr", password: "secret-001", role: "owner" }), 400);
   assertEquals(calls, []);
 });
 
 Deno.test("set_password", async () => {
   const { deps, passwords } = fake();
-  const res = await post(deps, { action: "set_password", user_id: EVA, password: "novéheslo" });
+  const res = await post(deps, { action: "set_password", user_id: EVA, password: "nové-heslo" });
   assertEquals([res.status, await res.json()], [200, {}]);
-  assertEquals(passwords.get(EVA), "novéheslo");
-  await expectError(await post(deps, { action: "set_password", user_id: EVA, password: "short" }), 400);
-  await expectError(await post(deps, { action: "set_password", user_id: "nope", password: "secret1" }), 400);
-  await expectError(await post(deps, { action: "set_password", user_id: MISSING, password: "secret1" }), 404);
+  assertEquals(passwords.get(EVA), "nové-heslo");
+  await expectError(await post(deps, { action: "set_password", user_id: EVA, password: "123456789" }), 400);
+  await expectError(await post(deps, { action: "set_password", user_id: "nope", password: "secret-001" }), 400);
+  await expectError(await post(deps, { action: "set_password", user_id: MISSING, password: "secret-001" }), 404);
 });
 
 Deno.test("delete: others yes, yourself no", async () => {
@@ -161,6 +166,90 @@ Deno.test("delete: others yes, yourself no", async () => {
   assertEquals(users.has(EVA), false);
   await expectError(await post(deps, { action: "delete", user_id: MISSING }), 404);
   await expectError(await post(deps, { action: "delete" }), 400);
+});
+
+Deno.test("delete: sebe nejde smazat ani s ID velkými písmeny", async () => {
+  const { deps, users, calls } = fake();
+  const id = "abcdef00-0000-4000-8000-00000000000a";
+  users.set(id, { user_id: id, username: "ada", role: "admin", created_at: "2026-01-03T00:00:00Z" });
+  deps.getCaller = () => Promise.resolve({ id });
+  await expectError(await post(deps, { action: "delete", user_id: id.toUpperCase() }), 400, /Sám sebe/);
+  assertEquals(users.has(id), true);
+  assertEquals(calls, []);
+});
+
+Deno.test("delete: nejdřív obálky, pak účet, a ID vždy malými písmeny", async () => {
+  const { deps, users, calls } = fake();
+  const id = "abcdef00-0000-4000-8000-00000000000b";
+  users.set(id, { user_id: id, username: "bob", role: "user", created_at: "2026-01-03T00:00:00Z" });
+  assertEquals((await post(deps, { action: "delete", user_id: id.toUpperCase() })).status, 200);
+  assertEquals(calls, [`covers ${id}`, `delete ${id}`]);
+});
+
+Deno.test("delete: když obálky smazat nejdou, účet zůstane", async () => {
+  const { deps, users } = fake();
+  deps.removeCovers = () => Promise.reject(new Error("storage down"));
+  const original = console.error;
+  console.error = () => {};
+  try {
+    await expectError(await post(deps, { action: "delete", user_id: EVA }), 502, /obálky.*účet/);
+  } finally {
+    console.error = original;
+  }
+  assertEquals(users.has(EVA), true);
+});
+
+/** Bucket v paměti; jako Storage API vrací jen přímý obsah složky a podsložky s id null. */
+function fakeBucket(paths: string[], serverLimit = Infinity) {
+  const files = new Set(paths);
+  const batches: number[] = [];
+  const bucket: Bucket = {
+    list: (folder, { limit, offset }) => {
+      const names = new Map<string, string | null>();
+      for (const path of files) {
+        if (!path.startsWith(`${folder}/`)) continue;
+        const [name, ...rest] = path.slice(folder.length + 1).split("/");
+        names.set(name, rest.length ? null : path);
+      }
+      const data = [...names].sort(([a], [b]) => (a < b ? -1 : 1)).map(([name, id]) => ({ name, id }));
+      return Promise.resolve({ data: data.slice(offset, offset + Math.min(limit, serverLimit)), error: null });
+    },
+    remove: (batch) => {
+      batches.push(batch.length);
+      batch.forEach((path) => files.delete(path));
+      return Promise.resolve({ error: null });
+    },
+  };
+  return { bucket, files, batches };
+}
+
+Deno.test("removeFolder: smaže všechny stránky i podsložky a cizí soubory nechá", async () => {
+  const mine = Array.from({ length: 2345 }, (_, i) => `${EVA}/${i}.webp`);
+  for (const serverLimit of [Infinity, 100]) {
+    const { bucket, files, batches } = fakeBucket([...mine, `${EVA}/a/b/c.jpg`, `${TOM}/1.webp`], serverLimit);
+    await removeFolder(bucket, EVA);
+    assertEquals([...files], [`${TOM}/1.webp`]);
+    assertEquals(batches, [1000, 1000, 346]);
+  }
+});
+
+Deno.test("removeFolder: prázdná složka nic nemaže", async () => {
+  const { bucket, batches } = fakeBucket([`${TOM}/1.webp`]);
+  await removeFolder(bucket, EVA);
+  assertEquals(batches, []);
+});
+
+Deno.test("removeFolder: chyba výpisu, chyba mazání i tiše nesmazaný soubor jsou selhání", async () => {
+  const failure = { message: "storage down" };
+  const broken: Partial<Bucket>[] = [
+    { list: () => Promise.resolve({ data: null, error: failure }) },
+    { remove: () => Promise.resolve({ error: failure }) },
+    { remove: () => Promise.resolve({ error: null }) },
+  ];
+  for (const override of broken) {
+    const { bucket } = fakeBucket([`${EVA}/1.webp`]);
+    await assertRejects(() => removeFolder({ ...bucket, ...override }, EVA), Error);
+  }
 });
 
 Deno.test("set_role: grant and revoke, but the last admin stays", async () => {

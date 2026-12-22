@@ -19,6 +19,8 @@ export interface Deps {
   /** Creates the auth user with the internal e-mail; the signup trigger creates its profile (role user). */
   createUser(username: string, password: string): Promise<UserInfo>;
   updatePassword(userId: string, password: string): Promise<void>;
+  /** Removes every file the user uploaded to the covers bucket. */
+  removeCovers(userId: string): Promise<void>;
   deleteUser(userId: string): Promise<void>;
   setRole(userId: string, role: Role): Promise<void>;
   countAdmins(): Promise<number>;
@@ -35,12 +37,56 @@ export class HttpError extends Error {
 export const EMAIL_DOMAIN = "users.filmoteka.app";
 const USERNAME_RE = /^[a-z0-9][a-z0-9._-]{2,31}$/;
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MIN_PASSWORD = 6;
+const MIN_PASSWORD = 10;
 
 const NOT_FOUND = "Uživatel neexistuje.";
 const TAKEN = "Uživatelské jméno je už obsazené.";
 
 const PROFILE_COLUMNS = "user_id, username, role, created_at";
+
+/** Část Storage API, kterou potřebuje removeFolder (testy ji nahrazují bucketem v paměti). */
+export interface Bucket {
+  list(
+    folder: string,
+    options: { limit: number; offset: number; sortBy: { column: string; order: string } },
+  ): Promise<{ data: { name: string; id: string | null }[] | null; error: { message: string } | null }>;
+  remove(paths: string[]): Promise<{ error: { message: string } | null }>;
+}
+
+const STORAGE_BATCH = 1000;
+
+async function listFolder(bucket: Bucket, folder: string): Promise<string[]> {
+  const files: string[] = [];
+  // Končí až prázdnou stránkou: server smí vrátit méně položek, než kolik jsme chtěli.
+  for (let offset = 0;;) {
+    const { data, error } = await bucket.list(folder, {
+      limit: STORAGE_BATCH,
+      offset,
+      sortBy: { column: "name", order: "asc" },
+    });
+    if (error) throw new Error(error.message);
+    if (!data?.length) return files;
+    for (const { name, id } of data) {
+      const path = `${folder}/${name}`;
+      if (id === null) files.push(...(await listFolder(bucket, path))); // podsložka
+      else files.push(path);
+    }
+    offset += data.length;
+  }
+}
+
+/** Smaže všechny soubory ve složce včetně podsložek; když nějaký zůstane, vyhodí chybu. */
+export async function removeFolder(bucket: Bucket, folder: string): Promise<void> {
+  const files = await listFolder(bucket, folder);
+  if (files.length === 0) return;
+  for (let i = 0; i < files.length; i += STORAGE_BATCH) {
+    const { error } = await bucket.remove(files.slice(i, i + STORAGE_BATCH));
+    if (error) throw new Error(error.message);
+  }
+  // Storage API nesmazané soubory nehlásí jako chybu, proto kontrola.
+  const left = await listFolder(bucket, folder);
+  if (left.length > 0) throw new Error(`${left.length} files left in ${folder}`);
+}
 
 export function supabaseDeps(): Deps {
   const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
@@ -89,6 +135,9 @@ export function supabaseDeps(): Deps {
     async updatePassword(userId, password) {
       check((await db.auth.admin.updateUserById(userId, { password })).error);
     },
+    async removeCovers(userId) {
+      await removeFolder(db.storage.from("covers"), userId);
+    },
     async deleteUser(userId) {
       check((await db.auth.admin.deleteUser(userId)).error); // the profile goes with it (on delete cascade)
     },
@@ -119,7 +168,7 @@ const str = (value: unknown) => (typeof value === "string" ? value : "");
 function userId(body: Record<string, unknown>): string {
   const id = str(body.user_id);
   if (!UUID_RE.test(id)) throw new HttpError(400, "Chybí nebo je neplatný uživatel.");
-  return id;
+  return id.toLowerCase(); // UUID velkými písmeny je tentýž uživatel, složka v Storage má malá
 }
 
 function password(body: Record<string, unknown>): string {
@@ -163,7 +212,14 @@ async function run(body: Record<string, unknown>, callerId: string, deps: Deps):
 
     case "delete": {
       const id = userId(body);
-      if (id === callerId) throw new HttpError(400, "Sám sebe smazat nemůžeš.");
+      if (id === callerId.toLowerCase()) throw new HttpError(400, "Sám sebe smazat nemůžeš.");
+      // Obálky první: po smazání účtu by už soubory nikdo nedohledal. Opakování po chybě je bezpečné.
+      try {
+        await deps.removeCovers(id);
+      } catch (e) {
+        console.error(e);
+        throw new HttpError(502, "Nahrané obálky se nepodařilo smazat, účet proto zůstal. Zkus to znovu.");
+      }
       await deps.deleteUser(id);
       return {};
     }
